@@ -11,7 +11,9 @@ A pixel-art god game for learning Japanese. Tap two kanji to make a real word, a
 
 ## Play
 
-Download the folder and open `index.html`. There is nothing to install or build. Progress is saved in your browser.
+Play in the browser: https://vipulkumar90.github.io/tiny-god/
+
+Or download the folder and open `index.html`. There is nothing to install or build. Progress is saved in your browser.
 
 ## Test
 
