@@ -68,22 +68,28 @@
 
   // ---- Moving parts
   let lit = 0, T = 0, P = [], anims = [], people = [], trainX = -130, cat = null, boat = null, floatX = -40, shake = 0, bolt = null, ghost = 0, fog = 0, ray = 0, boss = null, animals = null;
-  const cam = { x: 240, y: 118, tx: 240, ty: 118, hold: 0 }, view = { w: 260, h: 200 };
+  const cam = { x: 240, y: 118, tx: 240, ty: 118, vx: 0, vy: 0, hold: 0, wish: null }, view = { w: 260, h: 200 };
   const puff = (x, y, vx, vy, life, col, g = 0, size = 1) => { if (still) { x += vx * .5; y += vy * .5; vx = vy = g = 0; } if (P.length < 700) P.push({ x, y, vx, vy, life, col, g, size }); };
   const anim = (n, w, h, x, y, fps = 12, delay = 0) => anims.push({ n, w, h, x, y, fps, t: -delay, frames: Math.floor(I[n].width / w) });
-  const look = (x, y, hold = 5) => { cam.tx = x; cam.ty = y; cam.hold = hold; };
+  const within = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+  const clampX = x => within(x, view.w / 2 - 30, WW + 30 - view.w / 2), clampY = y => within(y, view.h / 2 - 50, WH + 30 - view.h / 2);
+  const look = (x, y, hold = 5) => { cam.tx = x; cam.ty = y; cam.hold = hold; if (!T || still) { cam.x = x; cam.y = y; } };
+  // Only pan when the spot is not already comfortably in view
+  const glance = (x, y, hold = 5) => { if (Math.abs(clampX(x) - clampX(cam.tx)) > view.w * .27 || Math.abs(clampY(y) - clampY(cam.ty)) > view.h * .25) look(x, y, hold); else cam.hold = hold; };
+  // A spring that starts and stops gently at any frame rate
+  const spring = (at, speed, to, dt) => { const w = 3, d = at - to, k = (speed + w * d) * dt, e = Math.exp(-w * dt); return [to + (d + k) * e, (speed - w * k) * e]; };
   const crowd = () => people[Math.floor(Math.random() * people.length)] || { x: 240, y: 140 };
 
   function onWord(word, s) {
     const fx = Lang.WORDS[word].fx, hut = s.huts.findIndex(h => h.state === 'fire' && h.t > 13.4), H = hut >= 0 && HUTS[hut];
     const place = fx.find(f => f.startsWith('place:')), th = place && THINGS[place.slice(6)];
-    if (SPOT[word]) look(...SPOT[word]); else if (H) look(H[5] + 24, H[6] + 40); else if (th) look(th[5] + th[3] / 2, th[6] + th[4] / 2); else if (fx.some(f => /^(act|mood|person)/.test(f)) && people.length) { const p = people[0]; look(p.x, p.y); }
+    if (SPOT[word]) glance(...SPOT[word]); else if (H) glance(H[5] + 24, H[6] + 40); else if (th) glance(th[5] + th[3] / 2, th[6] + th[4] / 2); else if (fx.some(f => /^(act|mood|person)/.test(f)) && people.length) { const p = people[0]; glance(p.x, p.y); }
     if (th) { anim('smoke', 32, 32, th[5] + th[3] / 2 - 16, th[6] + th[4] - 26, 10); anim('smoke', 32, 32, th[5] + th[3] / 2 - 30, th[6] + th[4] - 18, 10, .1); }
     if (word === '火花') for (let i = 0; i < 70; i++) puff(250, 120, rnd(-60, 60), rnd(-80, -10), rnd(.4, 1.2), i % 3 ? '#ffb267' : '#fff3d6', 90, 1 + i % 2);
     if (H) anim('explosion', 40, 40, H[5] + H[3] / 2 - 20, H[6] + 6, 14);
     if (word === '放水' || fx.includes('splash')) for (let i = 0; i < 9; i++) anim('splash', 40, 33, 180 + (i % 3) * 56 + rnd(-10, 10), 70 + Math.floor(i / 3) * 34, 12, i * .09);
     if (word === '消火') HUTS.forEach(h => anim('smoke', 32, 32, h[5] + h[3] / 2 - 16, h[6], 8));
-    if (word === '放電' || fx.includes('bolt')) { shake = .5; const p = H ? { x: H[5] + 24, y: H[6] + 20 } : crowd(); bolt = { t: .5, x: p.x, y: p.y }; if (!H) look(p.x, p.y); }
+    if (word === '放電' || fx.includes('bolt')) { shake = .5; const p = H ? { x: H[5] + 24, y: H[6] + 20 } : crowd(); bolt = { t: .5, x: p.x, y: p.y }; if (!H) glance(p.x, p.y); }
     if (word === '噴火') shake = 1.4;
     if (word === '火車') { cat = { x: cam.x - view.w / 2 - 30, y: cam.y - 20 }; }
     if (word === '山車') floatX = 60;
@@ -94,9 +100,9 @@
   }
   const arrive = () => { if (!boat) { boat = { t: 0, x: 60, y: 192 }; } };
   function trial(state, s) {
-    if (state === 'start') { boss = { k: s.trial.ch, y: -110, hurt: 0, leave: 0 }; look(...Object.values(focusOf(s.trial.ch)), 999); shake = 1; }
-    if (state === 'hit' && boss) { boss.hurt = .6; shake = .3; anim('explosion', 40, 40, cam.x - 20 + rnd(-20, 20), cam.y - 60 + rnd(-10, 20), 16); }
-    if (state === 'miss' || state === 'wrong') shake = state === 'miss' ? .6 : .15;
+    if (state === 'start') { boss = { k: s.trial.ch, y: -110, hurt: 0, leave: 0 }; look(...Object.values(focusOf(s.trial.ch)), 999); shake = .8; }
+    if (state === 'hit' && boss) { boss.hurt = .6; anim('explosion', 40, 40, cam.x - 20 + rnd(-20, 20), cam.y - 60 + rnd(-10, 20), 16); }
+    if (state === 'miss') shake = .5;
     if ((state === 'won' || state === 'lost') && boss) { boss.leave = .01; cam.hold = 3; if (state === 'won') setTimeout(() => look(...Object.values(focusOf(Math.min(4, s.ch))), 7), 1400); }
   }
   const focusOf = i => ({ x: AREAS[i][0] * 16, y: AREAS[i][1] * 16 });
@@ -154,21 +160,25 @@
 
   function resize() {
     const r = canvas.parentElement.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, w = Math.max(1, r.width * dpr), h = Math.max(1, r.height * dpr), k = Math.max(1, Math.floor(Math.min(w / (r.width > 700 ? 330 : 236), h / 150)));
-    view.w = Math.ceil(w / k); view.h = Math.ceil(h / k); if (canvas.width !== view.w || canvas.height !== view.h) { canvas.width = view.w; canvas.height = view.h; } canvas.style.width = view.w * k / dpr + 'px'; canvas.style.height = view.h * k / dpr + 'px'; view.scale = k / dpr;
+    view.w = Math.ceil(w / k); view.h = Math.ceil(h / k); if (canvas.width !== view.w + 2 || canvas.height !== view.h + 2) { canvas.width = view.w + 2; canvas.height = view.h + 2; } canvas.style.width = (view.w + 2) * k / dpr + 'px'; canvas.style.height = (view.h + 2) * k / dpr + 'px'; view.scale = k / dpr; view.k = k;
   }
-  function drag(dx, dy) { cam.x = cam.tx = cam.x - dx / view.scale; cam.y = cam.ty = cam.y - dy / view.scale; cam.hold = 6; }
+  function drag(dx, dy) { cam.x = cam.tx = clampX(cam.x - dx / view.scale); cam.y = cam.ty = clampY(cam.y - dy / view.scale); cam.vx = cam.vy = 0; cam.hold = 6; }
 
   function draw(s, dt) {
     if (!I.cast || !I.cast.complete) return;
     T += dt; const ch = Math.min(4, s.ch); if (groundFor !== ch + (s.has.wheel ? 10 : 0)) buildGround(ch, s.has.wheel);
-    const act = Sim.doing(s), dark = Math.max(0, Math.min(1, (Math.cos(s.day * 6.2832) - .1) * 1.6)), dusk = Math.max(0, 1 - Math.abs(s.day - .73) * 14), home = focusOf(ch);
-    if ((cam.hold -= dt) <= 0 && !s.trial) { const f = s.finale > 0 ? { x: 240, y: 150 } : s.wish && people[s.wish.who] ? people[s.wish.who] : home; cam.tx = f.x; cam.ty = f.y; }
-    const k = still ? 1 : Math.min(1, dt * 2.4); cam.x += (cam.tx - cam.x) * k; cam.y += (cam.ty - cam.y) * k;
-    cam.x = Math.max(view.w / 2 - 30, Math.min(WW + 30 - view.w / 2, cam.x)); cam.y = Math.max(view.h / 2 - 50, Math.min(WH + 30 - view.h / 2, cam.y));
+    const act = Sim.doing(s), dark = Math.max(0, Math.min(1, (Math.cos(s.day * 6.2832) - .1) * 1.6)), dusk = Math.max(0, 1 - Math.abs(s.day - .73) * 14);
+    // Show whoever has a new wish once, then stay put: following a walking islander makes the view wobble
+    if ((cam.hold -= dt) <= 0 && !s.trial) { const p = s.wish && people[s.wish.who]; if (s.finale > 0) look(240, 150, 2); else if (p && cam.wish !== s.wish) { cam.wish = s.wish; glance(p.x, p.y, 3); } }
+    const toX = clampX(cam.tx), toY = clampY(cam.ty); if (still) { cam.x = toX; cam.y = toY; } else { [cam.x, cam.vx] = spring(cam.x, cam.vx, toX, dt); [cam.y, cam.vy] = spring(cam.y, cam.vy, toY, dt); }
     movePeople(s, act, dt);
 
-    c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.fillStyle = '#73ddef'; c.fillRect(0, 0, view.w, view.h);
-    let ox = Math.round(view.w / 2 - cam.x), oy = Math.round(view.h / 2 - cam.y); if (shake > 0) { shake -= dt; if (!still) ox += Math.round(rnd(-2, 2)); } c.translate(ox, oy);
+    const VW = canvas.width, VH = canvas.height;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.fillStyle = '#73ddef'; c.fillRect(0, 0, VW, VH);
+    // Whole art pixels are drawn; the leftover fraction moves the canvas itself, so panning is smooth on screen
+    let px = view.w / 2 - cam.x, py = view.h / 2 - cam.y; if (shake > 0) { shake -= dt; if (!still) { const a = Math.max(0, Math.min(1, shake * 2)) * 1.3; px += Math.sin(T * 30) * a; py += Math.sin(T * 23) * a * .6; } }
+    const fx = Math.floor(px), fy = Math.floor(py), snap = f => (Math.round(f * view.k) / view.k - 1) * view.scale, ox = fx + 1, oy = fy + 1;
+    canvas.style.transform = `translate(${snap(px - fx)}px, ${snap(py - fy)}px)`; c.translate(ox, oy);
     for (let i = 0; i < 46; i++) { const x = hash(i) * 640 - 80, y = hash(i + 60) * 440 - 60; if (!isLand(x + 8, y + 8)) D('ripple', Math.floor(T * 2 + i) % 4 * 16, 0, 16, 16, x, y); }
     c.drawImage(ground, 0, 0);
     const F = [[0, 176], [16, 176], [48, 176], [96, 176]], nf = Math.floor(s.flowers); for (let i = 0; i < nf && walk.length; i++) { const w = walk[Math.floor(hash(i + 5) * walk.length)], f = F[i % 4]; D('nature', f[0], f[1], 16, 16, w[0] - 8 + (hash(i + 90) - .5) * 10, w[1] - 14 + (hash(i + 40) - .5) * 8); }
@@ -227,18 +237,20 @@
     if (cat) { cat.x += 60 * dt; const x = cat.x, y = cat.y + Math.sin(T * 5) * 4; for (let i = 0; i < 4; i++) D('fire', Math.floor(T * 10 + i * 3) % 7 * 8, 0, 8, 12, x - 14 + i * 8, y + 4); D('element', 0, 48, 32, 32, x - 14, y - 8); D('cat', Math.floor(T * 6) % 2 * 16, 0, 16, 16, x - 2, y - 16); if (x > cam.x + view.w / 2 + 40) cat = null; }
     if (ghost > 0) { ghost -= dt; c.globalAlpha = Math.min(.8, ghost); const p = people[0] || cam; D('spirit', Math.floor(T * 7) % 5 * 32, 0, 32, 32, p.x + 6, p.y - 34); c.globalAlpha = 1; }
 
-    // Weather sits in front of the camera, not in the world
+    // Weather fills the screen but keeps step with the ground, so it does not wobble while panning
+    const wrap = (v, n) => ((v % n) + n) % n;
     c.setTransform(1, 0, 0, 1, 0, 0);
     const w = s.weather && !s.trial ? s.weather.k : ''; const n = still ? 26 : 80;
-    if (/rain|typhoon|drizzle/.test(w)) { c.fillStyle = 'rgba(60,80,120,.22)'; if (w !== 'drizzle') c.fillRect(0, 0, view.w, view.h); const tilt = w === 'typhoon' ? 3 : .6; for (let i = 0; i < (w === 'drizzle' ? n / 3 : n * 1.5); i++) { const y = (hash(i) * view.h + (still ? 0 : T * 260)) % view.h, x = (hash(i + 200) * view.w * 1.4 + y * tilt) % (view.w + 20) - 10; R(x, y, 1, 6, '#d6f4ff'); if (tilt > 1) R(x + 1, y + 3, 2, 1, '#d6f4ff'); } }
-    if (w === 'snow') { c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(0, 0, view.w, view.h); for (let i = 0; i < n * 1.3; i++) R((hash(i) * view.w + Math.sin(T + i) * 8 + view.w) % view.w, (hash(i + 300) * view.h + (still ? 0 : T * 28 * (1 + hash(i)))) % view.h, 2, 2, '#ffffff'); }
-    if (/wind|typhoon/.test(w) && !still) for (let i = 0; i < 14; i++) { const x = (hash(i) * 500 + T * 330) % (view.w + 160) - 80; R(x, hash(i + 50) * view.h, 34, 1, 'rgba(255,255,255,.8)'); D('petal', Math.floor(T * 9 + i) % 6 * 12, 0, 12, 7, x + 20, hash(i + 20) * view.h + Math.sin(T * 4 + i) * 8); }
-    if (w === 'cloud' || w === 'rain') { for (let i = 0; i < 4; i++) { c.globalAlpha = .75; c.filter = 'brightness(.45)'; D('cloud', 0, 0, 80, 36, (i * 90 + T * 9) % (view.w + 90) - 80, -6 + (i % 2) * 10); c.filter = 'none'; c.globalAlpha = 1; } }
-    if (fog > 0) { fog -= dt; c.globalAlpha = Math.min(.85, fog); c.fillStyle = '#e9eef0'; c.fillRect(0, 0, view.w, view.h); c.globalAlpha = 1; }
+    if (/rain|typhoon|drizzle/.test(w)) { c.fillStyle = 'rgba(60,80,120,.22)'; if (w !== 'drizzle') c.fillRect(0, 0, VW, VH); const tilt = w === 'typhoon' ? 3 : .6; for (let i = 0; i < (w === 'drizzle' ? n / 3 : n * 1.5); i++) { const y = wrap(hash(i) * VH + (still ? 0 : T * 260) + oy, VH), x = wrap(hash(i + 200) * VW * 1.4 + (y - oy) * tilt + ox, VW + 20) - 10; R(x, y, 1, 6, '#d6f4ff'); if (tilt > 1) R(x + 1, y + 3, 2, 1, '#d6f4ff'); } }
+    if (w === 'snow') { c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(0, 0, VW, VH); for (let i = 0; i < n * 1.3; i++) R(wrap(hash(i) * VW + Math.sin(T + i) * 8 + ox, VW), wrap(hash(i + 300) * VH + (still ? 0 : T * 28 * (1 + hash(i))) + oy, VH), 2, 2, '#ffffff'); }
+    if (/wind|typhoon/.test(w) && !still) for (let i = 0; i < 14; i++) { const x = wrap(hash(i) * 500 + T * 330 + ox, VW + 160) - 80; R(x, wrap(hash(i + 50) * VH + oy, VH), 34, 1, 'rgba(255,255,255,.8)'); D('petal', Math.floor(T * 9 + i) % 6 * 12, 0, 12, 7, x + 20, wrap(hash(i + 20) * VH + Math.sin(T * 4 + i) * 8 + oy, VH)); }
+    if (w === 'cloud' || w === 'rain') { for (let i = 0; i < 4; i++) { c.globalAlpha = .55; c.filter = 'brightness(.45)'; D('cloud', 0, 0, 80, 36, wrap(i * 90 + T * 9 + ox, VW + 90) - 80, wrap(i * 57 + oy, VH + 36) - 36); c.filter = 'none'; c.globalAlpha = 1; } }
+    if (fog > 0) { fog -= dt; c.globalAlpha = Math.min(.85, fog); c.fillStyle = '#e9eef0'; c.fillRect(0, 0, VW, VH); c.globalAlpha = 1; }
 
     if (boss) {
+      c.translate(ox, oy); const at = focusOf(boss.k), left = clampX(at.x), top = clampY(at.y) - view.h / 2;
       const im = I['boss' + boss.k], count = [5, 6, 6, 5, 4][boss.k], bw = im.width / count, bh = im.height; boss.hurt -= dt; if (boss.leave) { boss.leave += dt; boss.y -= dt * 160; } else boss.y += (Math.min(16, view.h / 2 - bh * 1.5) - boss.y) * Math.min(1, dt * 2.5);
-      if (!(boss.hurt > 0 && Math.floor(T * 16) % 2)) c.drawImage(im, Math.floor(T * 6) % count * bw, 0, bw, bh, Math.round(view.w / 2 - bw + (still ? 0 : Math.sin(T * 1.6) * 12)), Math.round(boss.y + (still ? 0 : Math.sin(T * 2.4) * 4)), bw * 2, bh * 2);
+      if (!(boss.hurt > 0 && Math.floor(T * 16) % 2)) c.drawImage(im, Math.floor(T * 6) % count * bw, 0, bw, bh, Math.round(left - bw + (still ? 0 : Math.sin(T * 1.6) * 12)), Math.round(top + boss.y + (still ? 0 : Math.sin(T * 2.4) * 4)), bw * 2, bh * 2);
       if (boss.leave > 2) boss = null;
     }
   }
