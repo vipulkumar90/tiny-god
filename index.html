@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小さな神様 · Tiny God</title>
+<meta name="claude:search" content="A pixel-art god game for learning Japanese. Tap two kanji to make a real word and it happens to a small island: fireworks, volcanoes, trains, typhoons. Islanders ask for words with short funny wishes, obey laws built from grammar patterns, and five yokai bosses test recall. 60 kanji, 100 words, seen from above like a farming game.">
+<meta name="theme-color" content="#4b2c2a">
+<link rel="icon" href="art/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="stage" aria-label="The island">
+    <canvas id="world" role="img" aria-label="A small island whose people act out the words you give them. Drag to look around."></canvas>
+    <header><h1 lang="ja">小さな神様</h1><p id="stats"></p></header>
+    <button id="sound" type="button"></button>
+    <div id="decree" lang="ja" hidden><b></b><i></i></div>
+    <div id="card" aria-live="polite" hidden><b lang="ja"></b><span lang="ja"></span><i></i></div>
+  </section>
+  <section id="panel">
+    <div id="talk">
+      <button id="wish" class="msg" type="button" aria-live="polite" hidden></button>
+      <button id="say" class="msg" type="button" aria-live="polite"></button>
+    </div>
+    <button id="fight" type="button" hidden></button>
+    <nav>
+      <button type="button" data-tab="fuse" aria-pressed="true">Kanji</button>
+      <button type="button" data-tab="words" aria-pressed="false">Words</button>
+      <button type="button" data-tab="laws" aria-pressed="false">Laws<span id="newlaw" hidden> (new)</span></button>
+    </nav>
+    <div id="fuse" class="tab">
+      <div id="slots"><button type="button" id="s0" lang="ja"></button><button type="button" id="s1" lang="ja"></button><div id="chapters" role="group" aria-label="Chapter"></div><p id="next"></p></div>
+      <div id="tiles" lang="ja"></div>
+    </div>
+    <div id="words" class="tab" hidden><p id="detail">Tap a word to hear it. Tap a gap for a hint.</p><div id="book"></div>
+      <details><summary>What they said</summary><ul id="log"></ul></details>
+      <details><summary>Credits</summary><p>Art, music and sounds: <a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack">Ninja Adventure</a> by Pixel-Boy and AAA (CC0). Dictionary: <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a>, EDRDG (CC BY-SA 4.0). Font: M PLUS Rounded 1c (OFL).</p></details>
+      <button id="reset" type="button">Start a new island</button></div>
+    <div id="laws" class="tab" hidden></div>
+  </section>
+</main>
+<script src="words.js"></script>
+<script src="extra.js"></script>
+<script src="sim.js"></script>
+<script src="world.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

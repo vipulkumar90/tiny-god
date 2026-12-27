@@ -1,0 +1,14 @@
+小さな神様 / Tiny God: third-party material
+
+Art, music, sound effects
+  Ninja Adventure Asset Pack by Pixel-Boy and AAA, CC0 1.0 (art/LICENSE-CC0.txt)
+  https://pixel-boy.itch.io/ninja-adventure-asset-pack
+  Sheets were combined and two ambient sounds shortened. The train, rails and lamp posts are drawn in world.js.
+
+Dictionary data (extra.js, and the readings checked in words.js)
+  JMdict, Electronic Dictionary Research and Development Group, CC BY-SA 4.0
+  https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project
+  The word list in extra.js is adapted from JMdict and is shared under the same licence.
+
+Font
+  M PLUS Rounded 1c, The Rounded M+ Project Authors, SIL Open Font License 1.1 (fonts/OFL.txt), subset
